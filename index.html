@@ -159,13 +159,13 @@ nav a{display:flex;gap:8px;align-items:center}nav svg.ic{width:20px;height:20px}
 {
 const API='https://www.googleapis.com/',TEN='So diem lop hoc - du lieu.json';
 let ma='',fid='',md5='',docs={},ban=new Set,nghe=null,loi=null,hen=null,dang=false,cho=[];
-const QUYEN='https://www.googleapis.com/auth/drive.file',KHOA='sodiem-dang-nhap';
-let email='',khach=null,xin=null;
+const QUYEN='https://www.googleapis.com/auth/drive.file',QLICH='https://www.googleapis.com/auth/calendar.app.created',KHOA='sodiem-dang-nhap';
+let email='',khach=null,xin=null,coLich=false,khachL=null;
 const docDN=()=>{try{return JSON.parse(localStorage.getItem(KHOA)||'null')}catch{return null}},luuDN=x=>{try{x?localStorage.setItem(KHOA,JSON.stringify(x)):localStorage.removeItem(KHOA)}catch{}};
 const the=document.createElement('div');the.id='dn';the.hidden=true;the.innerHTML='<b id="dn-t"></b><p id="dn-p"></p><button id="dn-b" type="button">Đăng nhập bằng Google</button><small><a href="rieng-tu.html">Quyền riêng tư</a> · <a href="dieu-khoan.html">Điều khoản</a></small>';document.body.append(the);
 const noiDN=(t,p,nut=true)=>{the.className=email?'nho':'';the.querySelector('#dn-t').textContent=t;the.querySelector('#dn-p').textContent=p;the.querySelector('#dn-b').hidden=!nut;the.hidden=false};
 const trongUngDung=/Zalo|FBAN|FBAV|Instagram|Line\/|; wv\)/i.test(navigator.userAgent);
-function layMa(){const x=docDN();if(x&&x.h>Date.now()+60000&&(!email||x.e===email)){ma=x.t;email=x.e;return Promise.resolve()}
+function layMa(){const x=docDN();if(x&&x.h>Date.now()+60000&&(!email||x.e===email)){ma=x.t;email=x.e;coLich=!!x.l;return Promise.resolve()}
  if(xin)return xin.p;xin={};xin.p=new Promise(ok=>xin.ok=ok);
  if(!/\.apps\.googleusercontent\.com$/.test(window.SODIEM_CLIENT_ID||''))noiDN('App chưa cài xong','Người tạo app cần điền mã ứng dụng khách (Client ID) vào file config.js.',false);
  else if(trongUngDung)noiDN('Hãy mở bằng Chrome hoặc Safari','Google không cho đăng nhập bên trong Zalo, Facebook. Bấm dấu ba chấm ở góc rồi chọn mở bằng trình duyệt.',false);
@@ -175,12 +175,21 @@ function layMa(){const x=docDN();if(x&&x.h>Date.now()+60000&&(!email||x.e===emai
 async function nhanMa(r){if(!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,QUYEN))return noiDN('Chưa có quyền Google Drive','Hãy đăng nhập lại và tích vào ô cho phép lưu file của app.');
  try{const k=await fetch(API+'drive/v3/about?fields=user(emailAddress)',{headers:{Authorization:'Bearer '+r.access_token}});if(!k.ok)throw Error(k.status===403?'Người tạo app cần bật Google Drive API trong Google Cloud.':'Google Drive báo lỗi '+k.status);const e=(await k.json()).user.emailAddress;
   if(email&&e!==email)return noiDN('Nhầm tài khoản','Đang mở dữ liệu của '+email+'. Hãy đăng nhập lại đúng tài khoản đó.');
-  email=e;ma=r.access_token;luuDN({t:ma,h:Date.now()+(+r.expires_in||3600)*1000,e});the.hidden=true;const x=xin;xin=null;x?.ok()}
+  email=e;ma=r.access_token;coLich=google.accounts.oauth2.hasGrantedAllScopes(r,QLICH);luuDN({t:ma,h:Date.now()+(+r.expires_in||3600)*1000,e,l:coLich});the.hidden=true;const x=xin;xin=null;x?.ok();window.sodiemLich.sauDN?.()}
  catch(e){noiDN('Chưa vào được Google Drive',e.message==='Failed to fetch'?'Kiểm tra mạng rồi thử lại.':e.message)}}
 the.querySelector('#dn-b').onclick=()=>{if(!window.google?.accounts?.oauth2)return noiDN('Đang tải phần đăng nhập','Kiểm tra mạng, đợi vài giây rồi bấm lại.');
  khach??=google.accounts.oauth2.initTokenClient({client_id:window.SODIEM_CLIENT_ID,scope:QUYEN,callback:nhanMa,error_callback:e=>noiDN('Chưa đăng nhập được',e.type==='popup_failed_to_open'?'Trình duyệt chặn cửa sổ đăng nhập. Hãy cho phép cửa sổ bật lên rồi thử lại.':'Cửa sổ đăng nhập đã đóng. Bấm để thử lại.')});
  khach.requestAccessToken(email?{prompt:'',login_hint:email}:{prompt:'select_account'})};
 window.sodiemTK=()=>email;window.sodiemThoat=()=>{if(cho.length||dang)return false;luuDN(null);location.reload();return true};
+/* quyền Calendar chỉ xin khi người dùng bật ghi lịch; app chỉ thấy lịch do app tạo */
+window.sodiemLich={co:()=>coLich&&!!ma,sauDN:null,
+ xin:()=>new Promise(ok=>{if(!window.google?.accounts?.oauth2)return ok('Kiểm tra mạng, đợi vài giây rồi bấm lại.');if(coLich&&ma)return ok(true);
+  khachL=google.accounts.oauth2.initTokenClient({client_id:window.SODIEM_CLIENT_ID,scope:QUYEN+' '+QLICH,error_callback:e=>ok(e.type==='popup_failed_to_open'?'Trình duyệt chặn cửa sổ đăng nhập. Hãy cho phép cửa sổ bật lên rồi thử lại.':'Cửa sổ đăng nhập đã đóng. Bấm lại để thử.'),
+   callback:async r=>{if(!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,QUYEN,QLICH))return ok('Chưa được phép ghi lịch. Bấm lại và tích đủ các ô cho phép.');await nhanMa(r);ok(coLich&&ma===r.access_token?true:'Chưa đăng nhập đúng tài khoản. Hãy thử lại.')}});
+  khachL.requestAccessToken({prompt:'',login_hint:email})}),
+ async goi(u,m='GET',b){const r=await fetch(API+'calendar/v3/'+u,{method:m,cache:'no-store',headers:{Authorization:'Bearer '+ma,...(b?{'Content-Type':'application/json'}:{})},body:b?JSON.stringify(b):undefined});if(r.ok)return r.status===204?null:r.json();
+  if(m==='DELETE'&&(r.status===404||r.status===410))return null;const t=await r.text();if(r.status===401)coLich=false;
+  throw Object.assign(Error(r.status===401?'Hết phiên đăng nhập. Bấm Cập nhật ngay để đăng nhập lại.':/accessNotConfigured|SERVICE_DISABLED|has not been used/.test(t)?'Người tạo app cần bật Google Calendar API trong Google Cloud.':r.status===403||r.status===429?'Google tạm từ chối ghi lịch. Đợi vài phút rồi bấm Cập nhật ngay.':'Google Calendar báo lỗi '+r.status),{status:r.status})}};
 async function goi(u,o={},lai=0){if(!ma)await layMa();const r=await fetch(API+u,{...o,headers:{...o.headers,Authorization:'Bearer '+ma}});
  if(r.status===401&&lai<3){ma='';luuDN(null);return goi(u,o,lai+1)}
  if(!r.ok)throw Object.assign(Error(r.status===403?'Chưa được cấp quyền Google Drive. Tải lại trang và chọn cho phép.':r.status===404?'Không thấy file dữ liệu trong Drive. Kiểm tra thùng rác Drive rồi tải lại trang.':'Google Drive báo lỗi '+r.status),{status:r.status});return r}
@@ -341,7 +350,7 @@ async function noi(){
   trangThai()},e=>{clearTimeout(t10);san=false;$('luu').dataset.x=e?.message||'Mất kết nối Google Drive. Hãy tải lại trang.';bao('Chưa mở được');ve()})}
 let daLuu=new Set,lanDau=false;
 /* ---- khung ---- */
-function ve(){
+function ve(){henLich();
  apCF();const coLop=Object.keys(LOP).length>0;for(const i of['lop','mon','hk'])$(i).hidden=!coLop;document.querySelector('nav').hidden=!coLop;$('caidat').hidden=!san;
  if(!coLop){$('main').innerHTML=san?vChao():`<p style="margin-block:40px;text-align:center">${esc($('luu').dataset.x||'Đang mở dữ liệu trong Google Drive…')}</p>`;return}
  if(!LOP[ui.lop])ui.lop=Object.keys(LOP)[0];if(!LOP[ui.lop].includes(ui.mon))ui.mon=LOP[ui.lop][0];if(!CI().includes(ui.cot))ui.cot=CI()[0]??0;if(ui.tk!==6&&!CI().includes(ui.tk))ui.tk=4;
@@ -599,6 +608,7 @@ let tuanH=null,tuanMo='';
 function moTuan(){tuanH=thuHai(ngayKT());if(dN(ngayKT()).getDay()%6===0&&ngayKT()===homNay())tuanH=cong1(tuanH,7);tuanMo='';veTuan();if(!D.open)D.showModal()}
 function veTuan(){const P=PP(),o=TKB().o||{},w=P&&tuanCua(P,tuanH),y=D.scrollTop,dm=s=>s.slice(8)+'/'+s.slice(5,7);
  D.innerHTML=`<div class="row"><h2>Lịch dạy</h2><button class="push" data-a="dong">Đóng</button></div><div class="row" id="tuanh"><button data-tuan="-7" aria-label="Tuần trước">‹</button><b>${w?'Tuần '+w:'Chưa xếp tuần'}<span class="mute">${dm(tuanH)} đến ${dm(cong1(tuanH,4))}</span></b><button data-tuan="7" aria-label="Tuần sau">›</button></div>
+${hopLich()}
 ${!P?'<p>Chưa có kế hoạch dạy học.</p>':!w?`<p class="the">Chưa biết tuần này là tuần học thứ mấy. Thầy cô đặt mốc ở cuối trang.</p>`:[0,1,2,3,4,5].map(i=>{const n=cong1(tuanH,i),a=Object.entries(o).filter(([k])=>+k[0]===i+2).map(([k,cs])=>({ti:k.slice(2),cs})).sort((a,b)=>soT(a.ti)-soT(b.ti));if(!a.length)return'';
  return`<h3 class="${n===homNay()?'nay':''}">${thuNgay(n)}${n===homNay()?', hôm nay':''}</h3><ul class="hg td">${a.map(x=>{const b=bai(x.cs,n,x.ti),k=n+'|'+x.ti+'|'+x.cs,mo=tuanMo===k;return`<li><button data-tmo="${k}" aria-expanded="${mo}"><span class="tg"><b>${tenTiet(x.ti).replace(/ (sáng|chiều)/,'<br>$1')}</b>${gioT(x.ti).replace('–','<br>')}</span><span class="t"><b>${tenCS(x.cs)}</b><small>${dongBai(b)}</small></span></button>${mo?`<div class="row hd">${b?.ten?`<button data-chep="${k}">Chép tên bài</button>`:''}<button data-nghi="${k}">${b?.nghi?'Có dạy tiết này':'Không dạy tiết này'}</button>${b?.ten?`<button data-gop="${k}">${b.them?'Bỏ dạy gộp':'Dạy gộp 2 tiết'}</button>`:''}</div>`:''}</li>`}).join('')}</ul>`}).join('')}
 ${P?`<p class="mute" style="margin-top:16px">Khi đánh dấu không dạy hoặc dạy gộp, các bài sau của lớp đó tự dời theo.</p>
@@ -697,7 +707,43 @@ async function xuat(){try{nhan('Đang tạo file…');const X=await napXL(),w=X.
  const b=X.write(w,{type:'array',bookType:'xlsx'});if(!tai)return nhan('Chế độ xem này không tải file được. Hãy dùng nút Chép cột.',true);
  await tai.save({filename:ten+'.xlsx',data:b});nhan('Đã tạo file, đúng thứ tự và vị trí ô như sổ ghi điểm. TBM để trống ở bạn còn thiếu cột.')}catch(e){nhan(e?.code==='declined'?'Đã huỷ tải file.':'Chưa tải được file, hãy thử lại.',e?.code!=='declined')}}
 /* ---- nút ---- */
-const A={thoat(){if(!window.sodiemThoat())toast('Đang lưu, đợi một chút rồi thử lại',false)},caidat:moCD,themlop:()=>moLop(),themmon(){const t=sachTen($('fl-tenmon').value);if(!t)return;const k=khongDau(t).toLowerCase().replace(/[^a-z0-9]/g,'')||'mon'+Date.now();themMon([k,t.slice(0,14),t,4])},xoalop(){const t=FL.cu;suaCF(o=>o.lop=o.lop.filter(x=>x.t!==t),'xoá lớp '+t);dong();toast('Đã xoá lớp '+t+' khỏi app')},ppct:moPPCT,mauppct:mauPPCT,luuppct:luuPPCT,saoluu:saoLuu,khoiphuc:moKP,okkp:okKP,tkb:moTKB,tuan:moTuan,tietkhac(){ui.tietKhac=!ui.tietKhac;ve()},docten:moTen,anh:moAnh,taianh:taiAnh,noi:moNoi,mic,lan:()=>moLan(),thieu(){ui.thieu=!ui.thieu;ve()},bang(){ui.bang=!ui.bang;ve()},dong,tiep:()=>tiep(),lui:()=>tiep(-1),xoaso(){clearTimeout(tuTiep);lan.s='';veLan()},xuat,undo(){ung.length?hoanTac():toast('Chưa có gì để hoàn tác',false)},
+/* ---- ghi lịch dạy vào Google Calendar ---- */
+const TENLICH='Lịch dạy (Sổ điểm)',GL=window.sodiemLich,LI=()=>{const x=S._lich;return x&&!x.xoa&&x.bat&&x.tk===window.sodiemTK()?x:null};
+let lichDang=false,lichDau='',lichHen=null,lichTin='',lichPhut=10,lichLoi=0;
+const nghiHs=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
+/* các tiết cần có trên lịch trong 4 tuần, tính từ hôm nay */
+function tietLich(){const o=TKB().o||{},P=PP(),L=LI(),r={};let thieu=0;for(let i=0;i<28;i++){const n=cong1(homNay(),i),th=dN(n).getDay()+1;if(P&&!tuanCua(P,n))continue;
+ for(const[k,cs]of Object.entries(o)){if(+k[0]!==th)continue;const ti=k.slice(2),a=TKB().gio?.[ti];if(!a){thieu++;continue}const b=P?bai(cs,n,ti):null;if(b?.nghi)continue;
+  let c=TKB().ra?.[ti];if(!c||c<=a){const p=Math.min(1439,+a.slice(0,2)*60+ +a.slice(3)+45);c=String(p/60|0).padStart(2,'0')+':'+String(p%60).padStart(2,'0')}
+  const e={summary:tenCS(cs)+(b?.ten?' - '+chuBai({...b,them:null}):''),description:[tenTiet(ti)+(b?.w?', tuần '+b.w:''),b?.ten?chuBai(b):'','Tạo bởi app Sổ điểm lớp học.'].filter(Boolean).join('\n'),start:{dateTime:n+'T'+a+':00',timeZone:'Asia/Ho_Chi_Minh'},end:{dateTime:n+'T'+c+':00',timeZone:'Asia/Ho_Chi_Minh'},reminders:{useDefault:false,overrides:L?.phut?[{method:'popup',minutes:L.phut}]:[]}};
+  e.extendedProperties={private:{sd:nghiHs(JSON.stringify(e))}};r['sd'+n.replaceAll('-','')+ti]=e}}
+ return{r,thieu}}
+const veHopLich=()=>{const e=$('hlich');if(e)e.outerHTML=hopLich()};
+function hopLich(){if(!GL)return'';const L=LI(),ph=L?L.phut:lichPhut;return`<div class="the" id="hlich" style="margin:14px 0"><h3>Google Calendar</h3><p class="mute">${L?`App tự ghi 4 tuần tới vào lịch “${TENLICH}” mỗi khi mở app hoặc khi thầy cô sửa lịch dạy.`:'Tự ghi tiết dạy và tên bài vào lịch, có nhắc trước giờ dạy.'}</p>
+<div class="row" style="margin-top:10px"><label>Nhắc trước <select id="li-phut">${[[0,'không nhắc'],[5,'5 phút'],[10,'10 phút'],[15,'15 phút'],[30,'30 phút'],[60,'1 giờ']].map(([v,t])=>`<option value="${v}"${v===ph?' selected':''}>${t}</option>`).join('')}</select></label>${L?'<button data-a="lichngay">Cập nhật ngay</button>':'<button class="pri" data-a="lichbat">Bật ghi lịch</button>'}</div>
+<p class="mute" role="status" style="margin-top:8px">${esc(lichTin)}</p>${L?'<button data-a="lichtat">Tắt và xoá các tiết sắp tới khỏi lịch</button>':''}</div>`}
+const bao1=t=>{lichTin=t;veHopLich()};
+async function lichCu(id){let r=[],p='';do{const x=await GL.goi(`calendars/${encodeURIComponent(id)}/events?maxResults=250&fields=nextPageToken,items(id,extendedProperties)&timeMin=${encodeURIComponent(homNay()+'T00:00:00+07:00')}${p?'&pageToken='+encodeURIComponent(p):''}`);r.push(...x.items||[]);p=x.nextPageToken}while(p);return r.filter(e=>/^sd\d{8}[sc]\d+$/.test(e.id))}
+/* chỉ thêm, sửa, xoá những tiết do app tạo; sự kiện thầy cô tự thêm vào lịch này được giữ nguyên */
+async function ghiLich(tay){const L=LI();if(!L||lichDang)return;if(!GL.co()){if(tay)batLich();return}lichDang=true;const{r,thieu}=tietLich(),dau=JSON.stringify([L.id,Object.entries(r).map(([k,e])=>k+e.extendedProperties.private.sd)]);let xong=false;
+ try{if(!tay&&dau===lichDau){xong=true;return}bao1('Đang ghi lịch…');let id=L.id;
+  if(!id){id=(await GL.goi('calendars','POST',{summary:TENLICH,timeZone:'Asia/Ho_Chi_Minh'})).id;sua(['_lich'],o=>{o.id=id},'tạo lịch dạy');ung.pop()}
+  const u=`calendars/${encodeURIComponent(id)}/events/`,cu=Object.fromEntries((await lichCu(id)).map(e=>[e.id,e.extendedProperties?.private?.sd]));let sl=0;
+  for(const[k,e]of Object.entries(r)){if(cu[k]===e.extendedProperties.private.sd)continue;if(k in cu)await GL.goi(u+k,'PUT',e);else try{await GL.goi(u.slice(0,-1),'POST',{id:k,...e})}catch(x){if(x.status!==409)throw x;await GL.goi(u+k,'PUT',{...e,status:'confirmed'})}if(++sl%5===0)bao1(`Đang ghi lịch… ${sl} tiết`)}
+  for(const k in cu)if(!r[k])await GL.goi(u+k,'DELETE');
+  lichDau=JSON.stringify([id,Object.entries(r).map(([k,e])=>k+e.extendedProperties.private.sd)]);xong=true;lichLoi=0;const d=new Date();
+  bao1(`Đã cập nhật lúc ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}, có ${Object.keys(r).length} tiết trên lịch.${thieu?' Có tiết chưa ghi được vì thời khoá biểu chưa đặt giờ vào tiết.':''}`)}
+ catch(e){if(e.status===404||e.status===410){sua(['_lich'],o=>{o.bat=false;o.id=''},'tắt ghi lịch');ung.pop();bao1('Lịch này đã bị xoá trong Google Calendar nên app dừng ghi. Bật lại để tạo lịch mới.')}else{lichLoi++;bao1(e.message==='Failed to fetch'?'Chưa ghi được lịch. Kiểm tra mạng rồi bấm Cập nhật ngay.':e.message)}}
+ finally{lichDang=false;if(xong)henLich()}}
+function henLich(){if(!GL||!LI()||lichDang||lichLoi>2)return;clearTimeout(lichHen);lichHen=setTimeout(()=>ghiLich(),2500)}
+async function batLich(){if(!coTKB()){bao1('Thầy cô cần tạo thời khoá biểu trước.');return}const k=await GL.xin();if(k!==true){bao1(k);return}
+ sua(['_lich'],o=>{const id=o.tk===window.sodiemTK()?o.id||'':'';for(const x in o)delete o[x];Object.assign(o,{loai:'lich',bat:true,tk:window.sodiemTK(),phut:lichPhut,id})},'bật ghi lịch');ung.pop();lichLoi=0;veHopLich();ghiLich(true)}
+async function tatLich(){const L=LI();if(!L||lichDang)return;if(!GL.co()){const k=await GL.xin();if(k!==true){bao1(k);return}}lichDang=true;clearTimeout(lichHen);bao1('Đang xoá khỏi lịch…');
+ try{if(L.id)for(const e of await lichCu(L.id))await GL.goi(`calendars/${encodeURIComponent(L.id)}/events/${e.id}`,'DELETE')}catch(e){if(e.status!==404&&e.status!==410){lichDang=false;bao1(e.message);return}}
+ lichDang=false;lichDau='';lichPhut=L.phut;sua(['_lich'],o=>{o.bat=false},'tắt ghi lịch');ung.pop();bao1('Đã tắt. Các tiết trước hôm nay vẫn còn trên lịch.')}
+D.addEventListener('change',e=>{if(e.target.id!=='li-phut')return;lichPhut=+e.target.value;if(LI()){sua(['_lich'],o=>{o.phut=lichPhut},'đổi giờ nhắc');ung.pop();lichLoi=0;henLich()}});
+if(GL)GL.sauDN=()=>{lichLoi=0;henLich()};
+const A={lichbat:()=>batLich(),lichngay:()=>{lichLoi=0;ghiLich(true)},lichtat:()=>tatLich(),thoat(){if(!window.sodiemThoat())toast('Đang lưu, đợi một chút rồi thử lại',false)},caidat:moCD,themlop:()=>moLop(),themmon(){const t=sachTen($('fl-tenmon').value);if(!t)return;const k=khongDau(t).toLowerCase().replace(/[^a-z0-9]/g,'')||'mon'+Date.now();themMon([k,t.slice(0,14),t,4])},xoalop(){const t=FL.cu;suaCF(o=>o.lop=o.lop.filter(x=>x.t!==t),'xoá lớp '+t);dong();toast('Đã xoá lớp '+t+' khỏi app')},ppct:moPPCT,mauppct:mauPPCT,luuppct:luuPPCT,saoluu:saoLuu,khoiphuc:moKP,okkp:okKP,tkb:moTKB,tuan:moTuan,tietkhac(){ui.tietKhac=!ui.tietKhac;ve()},docten:moTen,anh:moAnh,taianh:taiAnh,noi:moNoi,mic,lan:()=>moLan(),thieu(){ui.thieu=!ui.thieu;ve()},bang(){ui.bang=!ui.bang;ve()},dong,tiep:()=>tiep(),lui:()=>tiep(-1),xoaso(){clearTimeout(tuTiep);lan.s='';veLan()},xuat,undo(){ung.length?hoanTac():toast('Chưa có gì để hoàn tác',false)},
  async chep(){const t=ds().map(([,s])=>fmt(diem(s)[ui.cot])).join('\n');try{await chepVB(t);nhan(`Đã chép ${ds().length} dòng cột ${COT[ui.cot]}, theo đúng thứ tự danh sách. Dán vào file Excel khác được ngay.`)}catch{nhan('Trình duyệt không cho chép.',true)}},
  them:()=>formHS(),nhapds:moNhap,suahs:e=>formHS(e.dataset.id),oknhap(){const n=nhapVao.length;themNhieu(nhapVao);dong();toast('Đã thêm '+n+' học sinh')},
  xoahs(e){const id=e.dataset.id;sua([id],o=>o.xoa=true,'xoá '+S[id].ten);dong();toast('Đã xoá '+S[id].ten+' khỏi lớp')},

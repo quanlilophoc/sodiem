@@ -151,6 +151,7 @@ nav a{display:flex;gap:8px;align-items:center}nav svg.ic{width:20px;height:20px}
 <style>
 #dn{position:fixed;inset:0;z-index:20;background:var(--tim);color:#fff;display:grid;align-content:center;justify-items:center;text-align:center;gap:14px;padding:24px}#dn b{font-size:30px;line-height:1.15}#dn p{max-width:420px;font-size:17px}#dn button{min-height:56px;padding-inline:28px;background:#ffc83d;border-color:#ffc83d;color:#3a2a00;font-size:18px;font-weight:600;border-radius:16px}
 #dn.nho{inset:auto 10px 84px;border-radius:18px;padding:16px;gap:8px;box-shadow:0 10px 30px #0006}#dn.nho b{font-size:19px}#dn.nho p{font-size:15px}#dn.nho button{min-height:48px;font-size:16px}
+#dn small a{color:#fff;display:inline-block;padding:10px 6px}#dn.nho small{display:none}
 </style>
 <script src="config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
@@ -161,7 +162,7 @@ let ma='',fid='',md5='',docs={},ban=new Set,nghe=null,loi=null,hen=null,dang=fal
 const QUYEN='https://www.googleapis.com/auth/drive.file',KHOA='sodiem-dang-nhap';
 let email='',khach=null,xin=null;
 const docDN=()=>{try{return JSON.parse(localStorage.getItem(KHOA)||'null')}catch{return null}},luuDN=x=>{try{x?localStorage.setItem(KHOA,JSON.stringify(x)):localStorage.removeItem(KHOA)}catch{}};
-const the=document.createElement('div');the.id='dn';the.hidden=true;the.innerHTML='<b id="dn-t"></b><p id="dn-p"></p><button id="dn-b" type="button">Đăng nhập bằng Google</button>';document.body.append(the);
+const the=document.createElement('div');the.id='dn';the.hidden=true;the.innerHTML='<b id="dn-t"></b><p id="dn-p"></p><button id="dn-b" type="button">Đăng nhập bằng Google</button><small><a href="rieng-tu.html">Quyền riêng tư</a> · <a href="dieu-khoan.html">Điều khoản</a></small>';document.body.append(the);
 const noiDN=(t,p,nut=true)=>{the.className=email?'nho':'';the.querySelector('#dn-t').textContent=t;the.querySelector('#dn-p').textContent=p;the.querySelector('#dn-b').hidden=!nut;the.hidden=false};
 const trongUngDung=/Zalo|FBAN|FBAV|Instagram|Line\/|; wv\)/i.test(navigator.userAgent);
 function layMa(){const x=docDN();if(x&&x.h>Date.now()+60000&&(!email||x.e===email)){ma=x.t;email=x.e;return Promise.resolve()}
